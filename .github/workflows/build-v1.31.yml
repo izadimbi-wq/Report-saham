@@ -1,0 +1,61 @@
+name: Build Report-saham v1.31
+
+on:
+  push:
+    branches:
+      - fix-v1.31
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        working-directory: extracted-v1.30
+        run: gradle --no-daemon --stacktrace clean assembleDebug
+
+      - name: Verify APK and create source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="extracted-v1.30/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          cd extracted-v1.30
+          zip -qr ../Report-saham-v1.31-source.zip . -x '*/build/*' '*/.gradle/*'
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Report-saham-v1.31-debug-apk
+          path: extracted-v1.30/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Upload source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Report-saham-v1.31-source
+          path: Report-saham-v1.31-source.zip
+          if-no-files-found: error
