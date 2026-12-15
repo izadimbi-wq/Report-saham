@@ -11,8 +11,8 @@ android {
         applicationId = "com.izadimbi.reportsaham"
         minSdk = 24
         targetSdk = 35
-        versionCode = 20
-        versionName = "1.28-report-banners"
+        versionCode = 21
+        versionName = "1.31-report-fixes"
     }
 
     signingConfigs {
