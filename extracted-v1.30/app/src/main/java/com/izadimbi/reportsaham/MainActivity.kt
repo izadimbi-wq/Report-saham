@@ -297,11 +297,10 @@ class MainActivity : Activity() {
             val totals = db.dailyTotals(who, date)
             val cash = db.cashBalance(who, date)
             val hasSnapshot = db.hasPortfolioSnapshot(who, date)
-            val snapshot = db.portfolioSummary(who, date)
-            val portfolioValue = snapshot[0]
-            // «سود و زیان روز» فقط از ستون «سود و زیان امروز» همان Snapshot خوانده می‌شود؛
-            // هرگز از «ارزش کل پرتفوی» یا اختلاف ارزش دو روز محاسبه نمی‌شود.
-            val dailyPl = if (hasSnapshot) db.importedDailyPl(who, date) else report[3]
+            val snapshot = if (hasSnapshot) db.portfolioSummary(who, date) else LongArray(6)
+            // فقط خانه پنجم خلاصه Snapshot (SUM ستون daily_pl) مجاز است در ستون سود و زیان روز نمایش داده شود.
+            // ارزش فعلی و سود و زیان فعلی ستون‌های جداگانه‌اند و نباید جایگزین این مقدار شوند.
+            val dailyPl = if (hasSnapshot) snapshot[4] else report[3]
             val row = TableRow(this)
             val dayCell = cell(toPersianDigits(day.toString()), false)
             val cashCell = financialCell(cash, false)
@@ -782,7 +781,14 @@ class MainActivity : Activity() {
         return s
     }
 
-    private fun headerIndex(header: List<String>, name: String): Int = header.indexOfFirst { it.trim() == name.trim() }
+    private fun normalizeHeader(value: String): String =
+        normalizeDigits(value).replace('\u200c', ' ').replace(Regex("\\s+"), " ").trim()
+
+    private fun headerIndex(header: List<String>, name: String): Int =
+        header.indexOfFirst { normalizeHeader(it) == normalizeHeader(name) }
+
+    private fun headerIndexAny(header: List<String>, names: List<String>): Int =
+        header.indexOfFirst { actual -> names.any { normalizeHeader(actual) == normalizeHeader(it) } }
 
     private fun importPortfolio(rows: List<List<String>>, uri: Uri) {
         val h = rows.first().map { it.trim() }
@@ -795,9 +801,10 @@ class MainActivity : Activity() {
         val currentValue = headerIndex(h, "ارزش فعلی")
         val currentPl = headerIndex(h, "سود و زیان فعلی")
         val bonusValue = headerIndex(h, "ارزش سهام جایزه")
-        val dailyPl = headerIndex(h, "سود و زیان امروز")
+        val dailyPl = headerIndexAny(h, listOf("سود و زیان امروز", "سود و زیان روز", "سود/زیان امروز"))
         val optionalDate = headerIndex(h, "تاریخ آخرین تراکنش و رویداد")
-        if (listOf(symbol, qty, bonus, right, last, avg, currentValue, currentPl, dailyPl).any { it < 0 }) throw IllegalArgumentException("ستون‌های لازم فایل پرتفوی پیدا نشد. فایل باید شامل ارزش فعلی، سود و زیان فعلی و سود و زیان امروز نیز باشد.")
+        if (listOf(symbol, qty, bonus, right, last, avg, currentValue, currentPl, dailyPl).any { it < 0 }) throw IllegalArgumentException("ستون‌های لازم فایل پرتفوی پیدا نشد. فایل باید شامل ارزش فعلی، سود و زیان فعلی و سود و زیان امروز باشد.")
+        if (listOf(currentValue, currentPl, dailyPl).distinct().size != 3) throw IllegalArgumentException("ستون‌های ارزش فعلی، سود و زیان فعلی و سود و زیان امروز باید سه ستون مستقل باشند؛ فایل اکسل را بررسی کنید.")
         val parsed = rows.drop(1).filter { it.getOrNull(symbol)?.isNotBlank() == true }.map { r ->
             arrayOf(r[symbol].trim(), cleanNumber(r[qty]), cleanNumber(r[bonus]), cleanNumber(r[right]), cleanNumber(r[last]), cleanNumber(r[avg]),
                 cleanNumber(r[currentValue]),
@@ -955,7 +962,7 @@ class MainActivity : Activity() {
             val cash = db.cashBalance(who, date)
             val has = db.hasPortfolioSnapshot(who, date)
             val p = if (has) db.portfolioSummary(who, date) else LongArray(5)
-            val daily = if (has) db.importedDailyPl(who,date) else 0L
+            val daily = if (has) p[4] else report[3]
             rows += arrayOf(toPersianDate(date), money(cash), money(daily), money(report[4]), money(report[5]), money(totals.first), money(totals.second), money(p[0] + cash))
         }
         val doc = PdfDocument()
@@ -967,22 +974,21 @@ class MainActivity : Activity() {
         fun newPage(): PdfDocument.Page { pageNo++; return doc.startPage(PdfDocument.PageInfo.Builder(595,842,pageNo).create()) }
         var page = newPage(); var canvas = page.canvas; var y = 36f
         fun footer() { paint.textSize = 8f; canvas.drawText("حقوق مؤلف: @izadimbi", 30f, 820f, paint); canvas.drawText("صفحه ${toPersianDigits(pageNo.toString())}", 500f, 820f, paint); paint.textSize = 10f }
-        // عکس سهامدار در کنار نام و با اندازه خوانا در سربرگ گزارش
+        // عکس سهامدار و نام او در یک سربرگ و کنار یکدیگر قرار می‌گیرند.
         val photoText = db.shareholderPhoto(who)
-        var headerRight = 565f
+        var titleX = 30f
         if (!photoText.isNullOrBlank()) {
             try {
                 val bmp = BitmapFactory.decodeStream(contentResolver.openInputStream(Uri.parse(photoText)))
                 if (bmp != null) {
                     val photoSize = 100f
                     val src = Rect(0, 0, bmp.width, bmp.height)
-                    val dst = RectF(headerRight - photoSize, y - 8f, headerRight, y + photoSize - 8f)
+                    val dst = RectF(30f, y - 8f, 30f + photoSize, y + photoSize - 8f)
                     canvas.drawBitmap(bmp, src, dst, paint)
-                    headerRight -= photoSize + 16f
+                    titleX = 145f
                 }
             } catch (_: Exception) {}
         }
-        val titleX = 30f
         canvas.drawText("گزارش روزانه سهامدار:", titleX, y + 22f, bold)
         canvas.drawText(who, titleX, y + 48f, bold)
         y += 116f
