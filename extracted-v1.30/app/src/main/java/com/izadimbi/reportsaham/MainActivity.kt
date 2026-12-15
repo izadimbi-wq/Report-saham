@@ -137,15 +137,15 @@ class MainActivity : Activity() {
             setPadding(0, 4, 0, 4)
         }
         portfolioPanel.addView(portfolioDate)
-        val portfolioScroll = HorizontalScrollView(this)
-        val portfolioVerticalScroll = ScrollView(this).apply { isFillViewport = true }
+        val portfolioScroll = HorizontalScrollView(this).apply { isFillViewport = false }
+        val portfolioVerticalScroll = ScrollView(this).apply { isFillViewport = false }
         portfolioTable = TableLayout(this).apply { isStretchAllColumns = false }
         portfolioVerticalScroll.addView(portfolioTable, android.view.ViewGroup.LayoutParams(
             android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-            android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT
         ))
         portfolioScroll.addView(portfolioVerticalScroll, android.view.ViewGroup.LayoutParams(
-            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
             android.view.ViewGroup.LayoutParams.MATCH_PARENT
         ))
         portfolioPanel.addView(portfolioScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -204,12 +204,12 @@ class MainActivity : Activity() {
         summary.addView(cashCard.first, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(3, 3, 3, 3) })
         reportsPanel.addView(summary)
 
-        val reportScroll = HorizontalScrollView(this)
-        val reportVertical = ScrollView(this).apply { isFillViewport = true }
+        val reportScroll = HorizontalScrollView(this).apply { isFillViewport = false }
+        val reportVertical = ScrollView(this).apply { isFillViewport = false }
         table = TableLayout(this).apply { isStretchAllColumns = false }
-        reportVertical.addView(table, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        reportVertical.addView(table, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         reportScroll.addView(reportVertical, android.view.ViewGroup.LayoutParams(
-            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
             android.view.ViewGroup.LayoutParams.MATCH_PARENT
         ))
         reportsPanel.addView(reportScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
